@@ -474,42 +474,8 @@ export default function DashboardPage() {
     }
   };
 
-  const startLiveStream = async () => {
-    if (startingLive) return;
-    if (!profile?.avatar_url) {
-      alert('Please add a profile picture before going live. It will be used as your live cover image.');
-      return;
-    }
-
-    setStartingLive(true);
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.access_token) throw new Error('Please log in again.');
-
-      const response = await fetch('/api/live/create', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${session.access_token}`,
-        },
-        body: JSON.stringify({
-          title: `${profile.display_name || profile.username || 'Creator'} is live`,
-          thumbnail_url: profile.avatar_url,
-          tip_goal_gbp: 0,
-        }),
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        throw new Error(result.error || 'Could not start your live stream.');
-      }
-      if (!result.stream?.id || !result.watchPath) {
-        throw new Error('The live stream was created, but its studio link was missing. Please contact support before trying again.');
-      }
-      router.push(result.watchPath);
-    } catch (error: any) {
-      alert(error?.message || 'Could not start your live stream.');
-      setStartingLive(false);
-    }
+  const startLiveStream = () => {
+    router.push('/live?goLive=1');
   };
 
   const startXidentVerification = async () => {
