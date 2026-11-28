@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: Request) {
   try {
     const authorization = request.headers.get('authorization') || '';
-    const match = authorization.match(/^Bearer\s+(.+)$/i);
+    const match = authorization.match(/^Bearer\\s+(.+)$/i);
     if (!match) return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -29,6 +29,20 @@ export async function POST(request: Request) {
       .maybeSingle();
     if (profileError) return NextResponse.json({ error: 'Could not load account' }, { status: 500 });
     if (profile?.age_verified_at) return NextResponse.json({ alreadyVerified: true, redirect: '/' });
+
+    // Abandoned AgeGO flows do not send a callback. Expire only this user's
+    // pending attempts whose 15-minute validity window has elapsed, so a later
+    // retry does not leave stale rows marked pending.
+    const now = new Date();
+    const { error: expiryError } = await admin.from('agego_verification_attempts').update({
+      status: 'expired',
+      completed_at: now.toISOString(),
+      failure_code: 'attempt_expired',
+    }).eq('user_id', user.id).eq('status', 'pending').lte('expires_at', now.toISOString());
+    if (expiryError) {
+      console.error('AgeGO stale attempt expiry failed', expiryError);
+      return NextResponse.json({ error: 'Could not prepare age verification retry' }, { status: 500 });
+    }
 
     const nonce = createAgegoNonce();
     const expiresAt = new Date(Date.now() + AGEGO_ATTEMPT_TTL_MS).toISOString();
