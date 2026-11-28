@@ -8,9 +8,9 @@ export type XidentResult = {
   verified?: boolean;
   external_user_id?: string;
   externalUserId?: string;
-  created_at?: string;
-  completed_at?: string;
-  expires_at?: string;
+  createdAt?: string;
+  completedAt?: string | null;
+  expiresAt?: string | null;
   reason?: string;
 };
 
@@ -78,7 +78,7 @@ export function verifyXidentWebhook(rawBody: string, signature: string, secret: 
 
 export function mapXidentStatus(result: XidentResult) {
   const status = String(result.status || '').toLowerCase();
-  if (result.verified === true && status === 'success') return 'approved';
+  if (result.verified === true) return 'approved';
   if (['failed', 'rejected'].includes(status)) return 'rejected';
   if (status === 'canceled' || status === 'cancelled') return 'canceled';
   if (status === 'expired') return 'expired';
