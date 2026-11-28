@@ -14,7 +14,7 @@ const PREVIEW_SECONDS = 15;
 export async function POST(request: Request) {
   try {
     const auth = request.headers.get('authorization') || '';
-    const token = auth.replace(/^Bearer\\s+/i, '');
+    const token = auth.replace(/^Bearer\s+/i, '');
     if (!token) {
       return NextResponse.json({ error: 'Login required' }, { status: 401 });
     }
