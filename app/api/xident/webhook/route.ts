@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { getXidentResult, mapXidentStatus, verifyXidentWebhook } from '../../../../lib/xident';
 
