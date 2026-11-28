@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'crypto';
 import { splitCreatorEarn } from '../../../../../lib/platform-fee';
+import { getCreatorVerificationGate } from '../../../../../lib/creator-verification';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,6 +48,9 @@ export async function POST(request: Request) {
     if (req.creator_id !== user.id) {
       return NextResponse.json({ error: 'Not your request' }, { status: 403 });
     }
+    const gate = await getCreatorVerificationGate(admin, user.id);
+    if (!gate.allowed) return NextResponse.json({ error: gate.error, code: gate.code }, { status: gate.status });
+
     if (req.status !== 'pending') {
       return NextResponse.json(
         { error: 'Request already handled' },
