@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
-  const match = (request.headers.get('authorization') || '').match(/^Bearer\\s+(.+)$/i);
+  const match = (request.headers.get('authorization') || '').match(/^Bearer\s+(.+)$/i);
   if (!match) return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
