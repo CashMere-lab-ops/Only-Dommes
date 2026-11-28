@@ -824,7 +824,7 @@ export default function DiscoverPage() {
                               handleDoubleTapLike(post.id);
                             }}
                           >
-                            <InlineFeedVideo src={post.media_url} />
+                            <InlineFeedVideo src={post.media_url} poster={post.thumbnail_url} />
                             {showHeartAnim && (
                               <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
                                 <Heart
