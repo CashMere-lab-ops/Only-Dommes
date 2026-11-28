@@ -61,6 +61,7 @@ export async function GET(request: Request) {
   const siteValid = verifiedSite === expectedSiteId && attempt.agego_site === AGEGO_ASI;
   const nonceValid = /^[a-f0-9]{64}$/i.test(nonce);
   const successFlag = (params.get('ag_verified') || '').toLowerCase() === 'yes';
+  const tokenValidFormat = Boolean(token) && token.toLowerCase() !== 'none';
 
   // Record only non-sensitive validation outcomes. Never log the signature, token,
   // nonce, callback query string, or site secret.
@@ -70,7 +71,7 @@ export async function GET(request: Request) {
     !responseValid && 'response_expired_or_invalid',
     !attemptValid && 'attempt_expired',
     !successFlag && 'provider_not_verified',
-    !token && 'token_missing',
+    !tokenValidFormat && 'token_missing_or_unverified',
   ].filter((value): value is string => Boolean(value));
 
   if (failedChecks.length > 0) {
@@ -79,7 +80,7 @@ export async function GET(request: Request) {
       failedChecks,
       signatureAlgorithm: params.get('ag_signature_algo') || 'missing',
       hasSignature: Boolean(params.get('ag_signature')),
-      hasToken: Boolean(token),
+      hasToken: tokenValidFormat,
       verifiedFlag: params.get('ag_verified') || 'missing',
       responseExpiryIsNumeric: Number.isFinite(expires),
       responseExpiryInFuture: responseValid,
