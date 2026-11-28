@@ -1,10 +1,12 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { Play } from 'lucide-react';
 
-export default function InlineFeedVideo({ src, className = '' }: { src: string; className?: string }) {
+export default function InlineFeedVideo({ src, poster, className = '' }: { src: string; poster?: string | null; className?: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
+  const [framePoster, setFramePoster] = useState<string | undefined>(poster || undefined);
 
   const togglePlayback = async () => {
     const video = videoRef.current;
@@ -22,7 +24,7 @@ export default function InlineFeedVideo({ src, className = '' }: { src: string; 
   };
 
   return (
-    <div className={`relative bg-black overflow-hidden ${className}`}>
+    <div className={`relative bg-zinc-950 overflow-hidden ${className}`}>
       <video
         ref={videoRef}
         src={src}
@@ -30,10 +32,10 @@ export default function InlineFeedVideo({ src, className = '' }: { src: string; 
         playsInline
         loop
         preload="auto"
-        onPlay={() => setPlaying(true)}
+        onLoadedData={(event) => {\n          if (framePoster) return;\n          const video = event.currentTarget;\n          try {\n            const canvas = document.createElement('canvas');\n            canvas.width = video.videoWidth;\n            canvas.height = video.videoHeight;\n            const context = canvas.getContext('2d');\n            if (context && canvas.width && canvas.height) {\n              context.drawImage(video, 0, 0, canvas.width, canvas.height);\n              setFramePoster(canvas.toDataURL('image/jpeg', 0.82));\n            }\n          } catch { /* Keep the native video frame if poster capture is unavailable. */ }\n        }}\n        onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onClick={togglePlayback}
-        className="block w-full max-h-[420px] object-contain cursor-pointer"
+        className="block w-full max-h-[560px] aspect-[4/5] object-cover cursor-pointer"
         aria-label={playing ? 'Pause video' : 'Play video'}
       />
       {!playing && (
