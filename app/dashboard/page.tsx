@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   DollarSign, TrendingUp, Film, Plus, Radio, Wallet, Eye,
   ShoppingBag, X, Settings, Package, Pencil, Trash2, Image as ImageIcon,
@@ -47,6 +48,7 @@ const SHOP_CATEGORIES = [
 
 export default function DashboardPage() {
   const supabase = createClient();
+  const router = useRouter();
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [xidentVerification, setXidentVerification] = useState<any>(null);
@@ -54,6 +56,7 @@ export default function DashboardPage() {
   const [xidentLoading, setXidentLoading] = useState(false);
   const [xidentMessage, setXidentMessage] = useState('');
   const [isLive, setIsLive] = useState(false);
+  const [startingLive, setStartingLive] = useState(false);
   const [showUpload, setShowUpload] = useState(false);
   const [showItemForm, setShowItemForm] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -468,6 +471,44 @@ export default function DashboardPage() {
     setPricingMsg(error ? error.message : 'Pricing saved');
     if (!error) {
       setTimeout(() => setPricingMsg(''), 2500);
+    }
+  };
+
+  const startLiveStream = async () => {
+    if (startingLive) return;
+    if (!profile?.avatar_url) {
+      alert('Please add a profile picture before going live. It will be used as your live cover image.');
+      return;
+    }
+
+    setStartingLive(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error('Please log in again.');
+
+      const response = await fetch('/api/live/create', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({
+          title: `${profile.display_name || profile.username || 'Creator'} is live`,
+          thumbnail_url: profile.avatar_url,
+          tip_goal_gbp: 0,
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(result.error || 'Could not start your live stream.');
+      }
+      if (!result.stream?.id || !result.watchPath) {
+        throw new Error('The live stream was created, but its studio link was missing. Please contact support before trying again.');
+      }
+      router.push(result.watchPath);
+    } catch (error: any) {
+      alert(error?.message || 'Could not start your live stream.');
+      setStartingLive(false);
     }
   };
 
@@ -2389,15 +2430,13 @@ export default function DashboardPage() {
                   <Phone size={18} className="text-pink-400" /> Call history
                 </Link>
                 <button
-                  onClick={() => setIsLive(!isLive)}
-                  className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium transition ${
-                    isLive
-                      ? 'bg-red-600 hover:bg-red-700'
-                      : 'bg-gradient-to-r from-pink-600 to-rose-500 hover:opacity-90'
-                  }`}
+                  type="button"
+                  onClick={startLiveStream}
+                  disabled={startingLive}
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium transition bg-gradient-to-r from-pink-600 to-rose-500 hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   <Radio size={18} />
-                  {isLive ? 'End Stream' : 'Go Live'}
+                  {startingLive ? 'Starting…' : 'Go Live'}
                 </button>
               </div>
             </div>
