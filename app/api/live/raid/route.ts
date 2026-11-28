@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { getCreatorVerificationGate } from '../../../../lib/creator-verification';
 
 export const dynamic = 'force-dynamic';
 
@@ -158,6 +159,8 @@ export async function POST(request: Request) {
     if (!stream || stream.creator_id !== user.id) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
+    const gate = await getCreatorVerificationGate(admin, user.id);
+    if (!gate.allowed) return NextResponse.json({ error: gate.error, code: gate.code }, { status: gate.status });
     if (stream.status === 'ended') {
       return NextResponse.json(
         { error: 'This live already ended' },
