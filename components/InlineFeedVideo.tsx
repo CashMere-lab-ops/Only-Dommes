@@ -3,7 +3,15 @@
 import { useRef, useState } from 'react';
 import { Play } from 'lucide-react';
 
-export default function InlineFeedVideo({ src, poster, className = '' }: { src: string; poster?: string | null; className?: string }) {
+export default function InlineFeedVideo({
+  src,
+  poster,
+  className = '',
+}: {
+  src: string;
+  poster?: string | null;
+  className?: string;
+}) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   const [framePoster, setFramePoster] = useState<string | undefined>(poster || undefined);
@@ -28,11 +36,28 @@ export default function InlineFeedVideo({ src, poster, className = '' }: { src: 
       <video
         ref={videoRef}
         src={src}
+        poster={framePoster}
         controls={false}
         playsInline
         loop
         preload="auto"
-        onLoadedData={(event) => {\n          if (framePoster) return;\n          const video = event.currentTarget;\n          try {\n            const canvas = document.createElement('canvas');\n            canvas.width = video.videoWidth;\n            canvas.height = video.videoHeight;\n            const context = canvas.getContext('2d');\n            if (context && canvas.width && canvas.height) {\n              context.drawImage(video, 0, 0, canvas.width, canvas.height);\n              setFramePoster(canvas.toDataURL('image/jpeg', 0.82));\n            }\n          } catch { /* Keep the native video frame if poster capture is unavailable. */ }\n        }}\n        onPlay={() => setPlaying(true)}
+        onLoadedData={(event) => {
+          if (framePoster) return;
+          const video = event.currentTarget;
+          try {
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const context = canvas.getContext('2d');
+            if (context && canvas.width && canvas.height) {
+              context.drawImage(video, 0, 0, canvas.width, canvas.height);
+              setFramePoster(canvas.toDataURL('image/jpeg', 0.82));
+            }
+          } catch {
+            // Keep the native video frame if poster capture is unavailable.
+          }
+        }}
+        onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onClick={togglePlayback}
         className="block w-full max-h-[560px] aspect-[4/5] object-cover cursor-pointer"
@@ -45,8 +70,8 @@ export default function InlineFeedVideo({ src, poster, className = '' }: { src: 
           aria-label="Play video"
           className="absolute inset-0 flex items-center justify-center bg-transparent"
         >
-          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-black/55 text-white text-3xl pl-1 shadow-lg">
-            ▶
+          <span className="flex h-16 w-16 items-center justify-center rounded-full border border-white/25 bg-black/45 text-white shadow-xl backdrop-blur-sm">
+            <Play size={27} fill="currentColor" strokeWidth={1.5} className="ml-1" />
           </span>
         </button>
       )}
