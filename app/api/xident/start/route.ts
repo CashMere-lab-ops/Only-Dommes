@@ -25,6 +25,17 @@ export async function POST(request: Request) {
     if (profile.account_type !== 'creator') return NextResponse.json({ error: 'Creator account required' }, { status: 403 });
     if (!profile.age_verified_at) return NextResponse.json({ error: 'Complete age verification first' }, { status: 403 });
 
+    // Refuse a second attempt before contacting Xident. The partial unique index
+    // remains the race-condition backstop if two requests arrive simultaneously.
+    const { data: pending, error: pendingError } = await admin
+      .from('xident_creator_verifications')
+      .select('id')
+      .eq('user_id', user.id)
+      .eq('status', 'pending')
+      .maybeSingle();
+    if (pendingError) return NextResponse.json({ error: 'Could not check existing verification' }, { status: 500 });
+    if (pending) return NextResponse.json({ error: 'A Creator identity verification is already in progress' }, { status: 409 });
+
     const callbackUrl = new URL('/api/xident/callback', request.url).toString();
     const session = await createXidentVerification(user.id, callbackUrl);
     const { error: insertError } = await admin.from('xident_creator_verifications').insert({
