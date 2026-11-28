@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { getCreatorVerificationGate } from '../../../../lib/creator-verification';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,6 +39,9 @@ export async function POST(request: Request) {
       );
     }
 
+
+    const gate = await getCreatorVerificationGate(admin, user.id);
+    if (!gate.allowed) return NextResponse.json({ error: gate.error, code: gate.code }, { status: gate.status });
     const form = await request.formData();
     const file = form.get('file');
     if (!file || !(file instanceof Blob)) {
