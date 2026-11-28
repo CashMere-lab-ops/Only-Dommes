@@ -64,6 +64,14 @@ export async function POST(request: Request) {
     }
 
     const mux = getMux();
+
+    // The clip owner must also own the original Mux asset. Never create a
+    // public preview from an arbitrary asset ID supplied by the client.
+    const sourceAsset = await mux.video.assets.retrieve(assetId);
+    if (sourceAsset.passthrough !== user.id) {
+      return NextResponse.json({ error: 'Video asset not found' }, { status: 404 });
+    }
+
     const previewAsset = await mux.video.assets.create({
       inputs: [
         {
