@@ -75,6 +75,7 @@ function SignupForm() {
         data: {
           username: name,
           account_type: type,
+          creator_confirmed: type === 'creator' && confirmed,
           terms_accepted_at: now,
         },
       },
