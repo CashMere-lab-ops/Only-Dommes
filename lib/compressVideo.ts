@@ -98,21 +98,31 @@ export async function compressVideoTo720p(
   }
 
   const mimeType = pickMimeType();
-  const stream = canvas.captureStream(TARGET_FPS);
 
-  // try to include audio if present
+  // Safari/iOS does not consistently expose captureStream() on HTMLVideoElement.
+  // If we re-record the canvas without the source audio track, the uploaded clip
+  // becomes permanently silent. Preserve the original file on browsers where we
+  // cannot reliably capture and mux its audio.
+  const anyVideo = video as HTMLVideoElement & {
+    captureStream?: () => MediaStream;
+    mozCaptureStream?: () => MediaStream;
+  };
+  let sourceStream: MediaStream | undefined;
   try {
-    const anyVideo = video as HTMLVideoElement & {
-      captureStream?: () => MediaStream;
-      mozCaptureStream?: () => MediaStream;
-    };
-    const vStream =
-      anyVideo.captureStream?.() || anyVideo.mozCaptureStream?.();
-    const audioTracks = vStream?.getAudioTracks?.() || [];
-    audioTracks.forEach((t) => stream.addTrack(t));
+    sourceStream =
+      anyVideo.captureStream?.() || anyVideo.mozCaptureStream?.() || undefined;
   } catch {
-    // no audio — fine for many phone clips
+    sourceStream = undefined;
   }
+
+  const audioTracks = sourceStream?.getAudioTracks?.() || [];
+  if (!sourceStream || audioTracks.length === 0) {
+    URL.revokeObjectURL(video.src);
+    return { file, compressed: false, width: srcW, height: srcH };
+  }
+
+  const stream = canvas.captureStream(TARGET_FPS);
+  audioTracks.forEach((track) => stream.addTrack(track));
 
   const chunks: BlobPart[] = [];
   let recorder: MediaRecorder;
