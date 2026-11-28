@@ -66,8 +66,8 @@ export async function POST(request: Request) {
       status,
       provider_status: result.status || eventType,
       failure_code: status === 'rejected' ? (result.reason || 'verification_failed') : null,
-      completed_at: result.completed_at || (status === 'pending' ? null : new Date().toISOString()),
-      expires_at: result.expires_at || null,
+      completed_at: result.completedAt || (status === 'pending' ? null : new Date().toISOString()),
+      expires_at: result.expiresAt || null,
       updated_at: new Date().toISOString(),
     }).eq('id', verification.id);
     if (updateError) throw updateError;
