@@ -469,7 +469,7 @@ export default function FeedPosts({
                     handleDoubleTapLike(post.id);
                   }}
                 >
-                  <InlineFeedVideo src={post.media_url} />
+                  <InlineFeedVideo src={post.media_url} poster={post.thumbnail_url} />
                 </div>
               )}
 
