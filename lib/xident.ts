@@ -10,7 +10,9 @@ export type XidentResult = {
   externalUserId?: string;
   createdAt?: string;
   completedAt?: string | null;
+  completed_at?: string | null;
   expiresAt?: string | null;
+  expires_at?: string | null;
   reason?: string;
 };
 
