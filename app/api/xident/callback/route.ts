@@ -24,25 +24,15 @@ export async function GET(request: Request) {
     const externalUserId = result.external_user_id || result.externalUserId;
     if (externalUserId !== returnedUserId || result.token !== token) return fail();
 
-    const { data: pending, error: lookupError } = await admin
-      .from('xident_creator_verifications')
+    // Xident echoes the opaque user_id supplied at init in both the callback
+    // and authoritative result. Match it to the pending record for that account.
+    const { data: record, error: lookupError } = await admin.from('xident_creator_verifications')
       .select('id,user_id')
       .eq('user_id', externalUserId)
-      .eq('xident_init_token', url.searchParams.get('init_token') || '')
       .eq('status', 'pending')
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle();
-
-    // Some Xident callback configurations return only token and user_id.
-    // In that case, correlate to the latest pending session for that exact user.
-    let record = pending;
-    if (!record && !lookupError) {
-      const { data } = await admin.from('xident_creator_verifications')
-        .select('id,user_id').eq('user_id', externalUserId).eq('status', 'pending')
-        .order('created_at', { ascending: false }).limit(1).maybeSingle();
-      record = data;
-    }
     if (lookupError || !record || record.user_id !== externalUserId) return fail();
 
     const status = mapXidentStatus(result);
@@ -51,8 +41,8 @@ export async function GET(request: Request) {
       status,
       provider_status: result.status || 'unknown',
       failure_code: status === 'rejected' ? (result.reason || 'verification_failed') : null,
-      completed_at: result.completed_at || (status === 'pending' ? null : new Date().toISOString()),
-      expires_at: result.expires_at || null,
+      completed_at: result.completedAt || (status === 'pending' ? null : new Date().toISOString()),
+      expires_at: result.expiresAt || null,
       updated_at: new Date().toISOString(),
     }).eq('id', record.id);
     if (updateError) {
