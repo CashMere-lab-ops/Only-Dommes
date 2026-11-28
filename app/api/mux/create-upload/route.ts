@@ -59,6 +59,9 @@ export async function POST(request: Request) {
     const upload = await mux.video.uploads.create({
       cors_origin: corsOrigin,
       new_asset_settings: {
+        // Server-side ownership marker carried onto the resulting Mux asset.
+        // Mux passthrough is not player metadata and is only checked server-side.
+        passthrough: user.id,
         playback_policy: [useSigned ? 'signed' : 'public'],
         // Allow 1080p (and higher if source supports) in the quality menu
         max_resolution_tier: '1080p',
