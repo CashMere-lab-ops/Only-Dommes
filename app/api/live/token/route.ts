@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { AccessToken } from 'livekit-server-sdk';
 import { createClient } from '@supabase/supabase-js';
 import { notifyFollowersLive } from '../../../../lib/live-notify';
+import { getCreatorVerificationGate } from '../../../../lib/creator-verification';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,6 +53,11 @@ export async function POST(request: Request) {
     }
 
     const isCreator = stream.creator_id === user.id;
+
+    if (isCreator) {
+      const gate = await getCreatorVerificationGate(admin, user.id);
+      if (!gate.allowed) return NextResponse.json({ error: gate.error, code: gate.code }, { status: gate.status });
+    }
 
     if (!isCreator) {
       const { data: blk } = await admin
