@@ -39,7 +39,7 @@ export async function POST(request: Request) {
   const { error: eventInsertError } = await admin.from('xident_webhook_events').insert({
     event_id: eventId,
     event_type: eventType,
-    xident_session_id: event?.data?.token || null,
+    xident_session_id: null,
     payload_sha256: payloadHash,
     processing_status: 'received',
   });
@@ -47,9 +47,24 @@ export async function POST(request: Request) {
   if (eventInsertError) {
     const { data: existing } = await admin.from('xident_webhook_events')
       .select('event_id,processing_status').eq('event_id', eventId).maybeSingle();
-    if (existing) return NextResponse.json({ received: true, duplicate: true });
-    console.error('Xident webhook event insert failed', eventInsertError);
-    return NextResponse.json({ error: 'Could not record webhook' }, { status: 500 });
+    if (existing && ['processed', 'ignored'].includes(existing.processing_status)) {
+      return NextResponse.json({ received: true, duplicate: true });
+    }
+    if (existing?.processing_status === 'failed') {
+      const { error: retryError } = await admin.from('xident_webhook_events')
+        .update({ processing_status: 'received', processed_at: null, payload_sha256: payloadHash })
+        .eq('event_id', eventId)
+        .eq('processing_status', 'failed');
+      if (retryError) {
+        console.error('Could not reopen failed Xident webhook event', retryError);
+        return NextResponse.json({ error: 'Could not retry webhook' }, { status: 500 });
+      }
+    } else if (existing) {
+      return NextResponse.json({ received: true, duplicate: true, processing: true });
+    } else {
+      console.error('Xident webhook event insert failed', eventInsertError);
+      return NextResponse.json({ error: 'Could not record webhook' }, { status: 500 });
+    }
   }
 
   const markEvent = async (processing_status: 'processed' | 'ignored' | 'failed') => {
