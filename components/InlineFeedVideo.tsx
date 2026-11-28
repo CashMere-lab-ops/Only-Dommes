@@ -53,8 +53,11 @@ export default function InlineFeedVideo({
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.intersectionRatio < 0.5 && !video.paused) {
-          video.pause();
+        if (entry.intersectionRatio < 0.5) {
+          // Reset when the post leaves the active viewing area so it starts
+          // from the beginning the next time someone scrolls back to it.
+          if (!video.paused) video.pause();
+          if (video.currentTime > 0) video.currentTime = 0;
         }
       },
       { threshold: [0, 0.5, 1] }
