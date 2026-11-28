@@ -98,6 +98,8 @@ function LiveIndexInner() {
   const [streams, setStreams] = useState<LiveCard[]>([]);
   const [error, setError] = useState('');
   const [isCreator, setIsCreator] = useState(false);
+  const [creatorIdentityApproved, setCreatorIdentityApproved] = useState(false);
+  const [identityCheckComplete, setIdentityCheckComplete] = useState(false);
   const [goingLive, setGoingLive] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
   const [liveTitle, setLiveTitle] = useState('');
@@ -136,9 +138,29 @@ function LiveIndexInner() {
         .select('account_type, display_name, username, avatar_url')
         .eq('id', user.id)
         .single();
-      setIsCreator(data?.account_type === 'creator');
+      const creator = data?.account_type === 'creator';
+      setIsCreator(creator);
       if (data?.display_name || data?.username) {
         setLiveTitle(`${data.display_name || data.username} is live`);
+      }
+      if (creator) {
+        try {
+          const { data: { session } } = await supabase.auth.getSession();
+          if (!session?.access_token) throw new Error('Login required');
+          const response = await fetch('/api/xident/status', {
+            headers: { Authorization: `Bearer ${"}session.access_token${"}` },
+            cache: 'no-store',
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(result.error || 'Could not check identity status');
+          setCreatorIdentityApproved(result.verification?.status === 'approved');
+        } catch {
+          setCreatorIdentityApproved(false);
+        } finally {
+          setIdentityCheckComplete(true);
+        }
+      } else {
+        setIdentityCheckComplete(true);
       }
     })();
   }, []);
@@ -566,11 +588,19 @@ function LiveIndexInner() {
                     {error}
                   </p>
                 )}
+                {!identityCheckComplete && (
+                  <p className="text-center text-xs text-zinc-400">Checking Creator identity verification…</p>
+                )}
+                {identityCheckComplete && isCreator && !creatorIdentityApproved && (
+                  <p className="text-sm text-red-300 bg-red-500/10 border border-red-500/30 rounded-xl px-3 py-3">
+                    Complete Xident Creator identity verification before using Creator features.
+                  </p>
+                )}
                 <button
                   type="button"
                   onClick={goLive}
-                  disabled={goingLive || !liveTitle.trim() || !thumbFile}
-                  className="w-full min-h-[48px] py-3.5 rounded-2xl bg-gradient-to-r from-pink-600 to-rose-500 font-semibold text-base disabled:opacity-50 flex items-center justify-center gap-2"
+                  disabled={goingLive || !identityCheckComplete || (isCreator && !creatorIdentityApproved) || !liveTitle.trim() || !thumbFile}
+                  className="w-full min-h-[48px] py-3.5 rounded-2xl bg-gradient-to-r from-pink-600 to-rose-500 font-semibold text-base disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                 >
                   {goingLive ? (
                     <>
