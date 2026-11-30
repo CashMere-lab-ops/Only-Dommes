@@ -6,7 +6,10 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const token = url.searchParams.get('token') || '';
+  // Some link-opening clients strip generic `token` query parameters. Accept a
+  // purpose-specific name for the controlled recovery link while retaining the
+  // provider's standard callback parameter.
+  const token = url.searchParams.get('result_token') || url.searchParams.get('token') || '';
   const returnedUserId = url.searchParams.get('user_id') || '';
   const dashboard = new URL('/dashboard?creator_verification=checking', request.url);
   const fail = () => {
