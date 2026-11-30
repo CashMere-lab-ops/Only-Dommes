@@ -18,16 +18,22 @@ export async function GET(request: Request) {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const tokenValid = /^xtk_[A-Za-z0-9_-]+$/.test(token);
   const userIdPresent = Boolean(returnedUserId);
-  const supabaseConfigured = Boolean(supabaseUrl && serviceKey);
 
-  if (!supabaseConfigured || !tokenValid || !userIdPresent) {
+  if (!supabaseUrl || !serviceKey) {
     console.warn('Xident callback preflight validation failed', {
+      reason: 'supabase_configuration_missing',
+      hasSupabaseUrl: Boolean(supabaseUrl),
+      hasServiceRoleKey: Boolean(serviceKey),
+    });
+    return fail();
+  }
+
+  if (!tokenValid || !userIdPresent) {
+    console.warn('Xident callback preflight validation failed', {
+      reason: 'callback_parameters_invalid',
       hasToken: Boolean(token),
       tokenValid,
       userIdPresent,
-      supabaseConfigured,
-      hasSupabaseUrl: Boolean(supabaseUrl),
-      hasServiceRoleKey: Boolean(serviceKey),
     });
     return fail();
   }
