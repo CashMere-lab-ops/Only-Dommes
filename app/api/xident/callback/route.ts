@@ -22,7 +22,20 @@ export async function GET(request: Request) {
   try {
     const result = await getXidentResult(token);
     const externalUserId = result.external_user_id || result.externalUserId;
-    if (externalUserId !== returnedUserId || result.token !== token) return fail();
+    // Keep provider-result correlation strict, but log only safe diagnostics so
+    // sandbox response-shape mismatches can be diagnosed without exposing tokens or IDs.
+    if (externalUserId !== returnedUserId || result.token !== token) {
+      console.warn('Xident callback result correlation failed', {
+        hasExternalUserId: Boolean(externalUserId),
+        externalUserIdMatches: externalUserId === returnedUserId,
+        hasResultToken: Boolean(result.token),
+        resultTokenMatches: result.token === token,
+        resultKeys: Object.keys(result || {}),
+        verified: result.verified === true,
+        providerStatus: result.status || null,
+      });
+      return fail();
+    }
 
     // Xident echoes the opaque user_id supplied at init in both the callback
     // and authoritative result. Match it to the pending record for that account.
