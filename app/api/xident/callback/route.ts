@@ -62,16 +62,38 @@ export async function GET(request: Request) {
 
     // Xident echoes the opaque user_id supplied at init in both the callback
     // and authoritative result. Match it to the pending record for that account.
+    // Webhooks can arrive before the browser returns, so accept an already
+    // processed record only when its stored result token exactly matches this
+    // authoritative Xident result. This makes the callback idempotent.
     const { data: record, error: lookupError } = await admin.from('xident_creator_verifications')
-      .select('id,user_id')
+      .select('id,user_id,status,xident_result_token')
       .eq('user_id', externalUserId)
       .eq('status', 'pending')
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle();
-    if (lookupError || !record || record.user_id !== externalUserId) return fail();
+    if (lookupError) return fail();
 
     const status = mapXidentStatus(result);
+    if (!record) {
+      const { data: completedRecord, error: completedLookupError } = await admin
+        .from('xident_creator_verifications')
+        .select('id,user_id,status,xident_result_token')
+        .eq('user_id', externalUserId)
+        .eq('xident_result_token', token)
+        .maybeSingle();
+      if (completedLookupError || !completedRecord ||
+          completedRecord.user_id !== externalUserId ||
+          completedRecord.status === 'pending') {
+        return fail();
+      }
+      dashboard.searchParams.set(
+        'creator_verification',
+        completedRecord.status === 'approved' ? 'approved' : completedRecord.status
+      );
+      return NextResponse.redirect(dashboard, 303);
+    }
+    if (record.user_id !== externalUserId) return fail();
     const { error: updateError } = await admin.from('xident_creator_verifications').update({
       xident_result_token: token,
       status,
