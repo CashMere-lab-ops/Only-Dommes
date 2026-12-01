@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { getCreatorVerificationGate } from '../../../../lib/creator-verification';
 
 export const dynamic = 'force-dynamic';
 
@@ -105,6 +106,16 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: 'Only creators can request payouts' },
         { status: 403 }
+      );
+    }
+
+    // Payout requests are a Creator-only capability and require both age
+    // assurance and approved identity verification, just like publishing.
+    const gate = await getCreatorVerificationGate(admin, user.id);
+    if (!gate.allowed) {
+      return NextResponse.json(
+        { error: gate.error, code: gate.code },
+        { status: gate.status }
       );
     }
 

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   DollarSign, TrendingUp, Film, Plus, Radio, Wallet, Eye,
   ShoppingBag, X, Settings, Package, Pencil, Trash2, Image as ImageIcon,
@@ -47,9 +48,15 @@ const SHOP_CATEGORIES = [
 
 export default function DashboardPage() {
   const supabase = createClient();
+  const router = useRouter();
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [xidentVerification, setXidentVerification] = useState<any>(null);
+  const [xidentAgeVerified, setXidentAgeVerified] = useState(false);
+  const [xidentLoading, setXidentLoading] = useState(false);
+  const [xidentMessage, setXidentMessage] = useState('');
   const [isLive, setIsLive] = useState(false);
+  const [startingLive, setStartingLive] = useState(false);
   const [showUpload, setShowUpload] = useState(false);
   const [showItemForm, setShowItemForm] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -467,6 +474,31 @@ export default function DashboardPage() {
     }
   };
 
+  const startLiveStream = () => {
+    router.push('/live?goLive=1');
+  };
+
+  const startXidentVerification = async (sandboxFailureTest = false) => {
+    setXidentLoading(true);
+    setXidentMessage('');
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error('Please log in again.');
+      const response = await fetch('/api/xident/start', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sandboxFailureTest }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Could not start identity verification.');
+      if (!result.verifyUrl || !result.verifyUrl.startsWith('https://')) throw new Error('Xident returned an invalid verification link.');
+      window.location.assign(result.verifyUrl);
+    } catch (error: any) {
+      setXidentMessage(error?.message || 'Could not start identity verification.');
+      setXidentLoading(false);
+    }
+  };
+
   const openPayoutModal = () => {
     const bal = Number(profile?.balance_gbp || 0);
     setPayoutAmount(bal >= MIN_PAYOUT ? bal.toFixed(2) : '');
@@ -532,6 +564,22 @@ export default function DashboardPage() {
         .single();
       setProfile(data);
       if (data?.account_type === 'creator') {
+        try {
+          const { data: { session } } = await supabase.auth.getSession();
+          if (session?.access_token) {
+            const vr = await fetch('/api/xident/status', {
+              headers: { Authorization: `Bearer ${session.access_token}` },
+              cache: 'no-store',
+            });
+            const vj = await vr.json().catch(() => ({}));
+            if (vr.ok) {
+              setXidentVerification(vj.verification || null);
+              setXidentAgeVerified(Boolean(vj.ageVerified));
+            }
+          }
+        } catch {
+          setXidentMessage('Could not load identity verification status.');
+        }
         setPricing({
           subscriptionsEnabled: !!data.subscriptions_enabled,
           subscriptionPrice: Number(data.subscription_price ?? 9.99),
@@ -2349,18 +2397,57 @@ export default function DashboardPage() {
                   <Phone size={18} className="text-pink-400" /> Call history
                 </Link>
                 <button
-                  onClick={() => setIsLive(!isLive)}
-                  className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium transition ${
-                    isLive
-                      ? 'bg-red-600 hover:bg-red-700'
-                      : 'bg-gradient-to-r from-pink-600 to-rose-500 hover:opacity-90'
-                  }`}
+                  type="button"
+                  onClick={startLiveStream}
+                  disabled={startingLive}
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium transition bg-gradient-to-r from-pink-600 to-rose-500 hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   <Radio size={18} />
-                  {isLive ? 'End Stream' : 'Go Live'}
+                  {startingLive ? 'Starting…' : 'Go Live'}
                 </button>
               </div>
             </div>
+
+            <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 mb-8">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <h2 className="text-lg font-semibold">Creator identity verification</h2>
+                {xidentVerification?.status === 'approved' ? (
+                      <span className="text-xs rounded-full px-2.5 py-1 bg-emerald-500/15 text-emerald-400">Verified</span>
+                    ) : (
+                      <span className="text-xs rounded-full px-2.5 py-1 bg-amber-500/15 text-amber-300">
+                        {xidentVerification?.status ? String(xidentVerification.status).replace(/_/g, ' ') : 'Not started'}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-sm text-zinc-400">
+                    Complete your identity check to unlock Creator features. This is separate from your AgeGO age verification.
+                  </p>
+                  {!xidentAgeVerified && (
+                    <p className="text-xs text-amber-300 mt-2">Complete AgeGO age verification before starting this check.</p>
+                  )}
+                  {xidentMessage && <p className="text-sm text-red-400 mt-2">{xidentMessage}</p>}
+                  {typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('creator_verification') && (
+                    <p className="text-sm text-zinc-300 mt-2">
+                      Verification return: {new URLSearchParams(window.location.search).get('creator_verification')}
+                    </p>
+                  )}
+                </div>
+                {xidentVerification?.status === 'approved' ? (
+                  <span className="text-sm text-emerald-400 font-medium">Identity check complete</span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => startXidentVerification()}
+                    disabled={xidentLoading || !xidentAgeVerified}
+                    className="px-5 py-2.5 rounded-xl bg-pink-600 hover:bg-pink-700 font-medium text-sm transition disabled:opacity-50"
+                  >
+                    {xidentLoading ? 'Starting…' : xidentVerification?.status ? 'Retry verification' : 'Verify identity'}
+                  </button>
+                )}
+              </div>
+            </section>
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
               <Link

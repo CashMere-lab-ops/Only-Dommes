@@ -342,8 +342,29 @@ export async function POST(request: Request) {
         });
       }
 
-      // Decline after accept: money was in creator pending → refund buyer, clear pending
+      // A dispatched parcel cannot be refunded merely because it was not
+      // collected. Require fresh InPost return-delivery evidence and the
+      // seller's server-recorded physical-receipt confirmation first.
       if (order.funds_status === 'pending_creator' && isSeller) {
+        const parcelHasEnteredShippingFlow = Boolean(
+          order.sendcloud_parcel_id ||
+          order.tracking_number ||
+          order.seller_dropped_off_at ||
+          order.shipped_at ||
+          order.status === 'shipped'
+        );
+        if (
+          parcelHasEnteredShippingFlow &&
+          (!order.seller_return_received_at || order.seller_return_received_by !== user.id)
+        ) {
+          return NextResponse.json(
+            {
+              error: 'Refund is locked until InPost confirms the parcel is back with you and you confirm physical receipt.',
+              code: 'RETURN_RECEIPT_REQUIRED',
+            },
+            { status: 409 }
+          );
+        }
         const { data: creator } = await admin
           .from('profiles')
           .select('pending_gbp')

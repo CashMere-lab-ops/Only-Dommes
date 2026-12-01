@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { getCreatorVerificationGate } from '../../../../lib/creator-verification';
 
 export const dynamic = 'force-dynamic';
 
@@ -119,6 +120,9 @@ export async function POST(request: Request) {
     if (stream.status === 'ended') {
       return NextResponse.json({ error: 'Live has ended' }, { status: 400 });
     }
+
+    const gate = await getCreatorVerificationGate(admin, user.id);
+    if (!gate.allowed) return NextResponse.json({ error: gate.error, code: gate.code }, { status: gate.status });
 
     const raised = Math.round(Number(stream.tip_raised_gbp || 0) * 100) / 100;
 

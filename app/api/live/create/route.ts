@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { notifyFollowersLive } from '../../../../lib/live-notify';
+import { getCreatorVerificationGate } from '../../../../lib/creator-verification';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,6 +44,10 @@ export async function POST(request: Request) {
       );
     }
 
+
+    const gate = await getCreatorVerificationGate(admin, user.id);
+    if (!gate.allowed) return NextResponse.json({ error: gate.error, code: gate.code }, { status: gate.status });
+    const body = await request.json().catch(() => ({}));
     const { data: existing } = await admin
       .from('live_streams')
       .select('*')
@@ -52,7 +57,6 @@ export async function POST(request: Request) {
       .limit(1)
       .maybeSingle();
 
-    const body = await request.json().catch(() => ({}));
     const title =
       typeof body.title === 'string' && body.title.trim()
         ? body.title.trim().slice(0, 80)

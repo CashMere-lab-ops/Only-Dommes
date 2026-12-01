@@ -14,6 +14,7 @@ import { createClient } from '../../lib/supabase';
 import { createNotification } from '../../lib/notifications';
 import { applyUserBlock } from '../../lib/blocks';
 import { queuePostToStory } from '../../components/StoriesRail';
+import InlineFeedVideo from '../../components/InlineFeedVideo';
 import {
   spendFromWallet,
   handleInsufficientBalance,
@@ -823,7 +824,7 @@ export default function DiscoverPage() {
                               handleDoubleTapLike(post.id);
                             }}
                           >
-                            <video src={post.media_url} controls preload="metadata" className="w-full max-h-[420px]" />
+                            <InlineFeedVideo src={post.media_url} poster={post.thumbnail_url} />
                             {showHeartAnim && (
                               <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
                                 <Heart

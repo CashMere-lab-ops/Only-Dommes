@@ -20,6 +20,7 @@ import { createClient } from '../lib/supabase';
 import { createNotification } from '../lib/notifications';
 import { applyUserBlock } from '../lib/blocks';
 import { queuePostToStory } from './StoriesRail';
+import InlineFeedVideo from './InlineFeedVideo';
 import { spendFromWallet, handleInsufficientBalance } from '../lib/wallet';
 
 const TIP_AMOUNTS = [5, 10, 20, 50];
@@ -468,7 +469,7 @@ export default function FeedPosts({
                     handleDoubleTapLike(post.id);
                   }}
                 >
-                  <video src={post.media_url} controls preload="metadata" className="w-full max-h-[420px]" />
+                  <InlineFeedVideo src={post.media_url} poster={post.thumbnail_url} />
                 </div>
               )}
 

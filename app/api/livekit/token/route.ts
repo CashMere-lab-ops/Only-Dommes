@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { AccessToken } from 'livekit-server-sdk';
 import { createClient } from '@supabase/supabase-js';
+import { getCreatorVerificationGate } from '../../../../lib/creator-verification';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,7 +39,8 @@ export async function POST(request: Request) {
     // Service role to read call securely
     const admin = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!
+      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+      { auth: { autoRefreshToken: false, persistSession: false } }
     );
 
     const { data: call, error: callError } = await admin
@@ -57,6 +59,15 @@ export async function POST(request: Request) {
 
     if (call.status !== 'active' && call.status !== 'ringing') {
       return NextResponse.json({ error: 'Call not active' }, { status: 400 });
+    }
+
+    // Only the Creator participant is subject to Creator identity verification.
+    // Subscribers retain their normal ability to join an active/ringing call.
+    if (call.creator_id === user.id) {
+      const gate = await getCreatorVerificationGate(admin, user.id);
+      if (!gate.allowed) {
+        return NextResponse.json({ error: gate.error, code: gate.code }, { status: gate.status });
+      }
     }
 
     const apiKey = process.env.LIVEKIT_API_KEY;

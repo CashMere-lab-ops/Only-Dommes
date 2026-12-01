@@ -8,7 +8,7 @@ import Sidebar from '../../../components/Sidebar';
 import SiteFooter from '../../../components/SiteFooter';
 import AuthGuard from '../../../components/AuthGuard';
 import { createClient } from '../../../lib/supabase';
-import { createImageThumbnail } from '../../../lib/createThumbnail';
+import { createImageThumbnail, createVideoThumbnail } from '../../../lib/createThumbnail';
 import { compressVideoTo720p } from '../../../lib/compressVideo';
 
 const MAX_DISCOVER_VIDEO_SECONDS = 15;
@@ -220,9 +220,11 @@ export default function CreatePostPage() {
         mediaUrl = publicUrl;
         finalMediaType = mediaType;
 
-        if (mediaType === 'photo') {
+        if (mediaType === 'photo' || mediaType === 'video') {
           try {
-            const thumbFile = await createImageThumbnail(mediaFile, 800, 0.72);
+            const thumbFile = mediaType === 'photo'
+              ? await createImageThumbnail(mediaFile, 800, 0.72)
+              : await createVideoThumbnail(mediaFile, 800, 0.82);
             const thumbPath = `${user.id}/thumb-${stamp}.jpg`;
             const { error: thumbErr } = await supabase.storage
               .from('posts')
@@ -237,7 +239,7 @@ export default function CreatePostPage() {
               thumbnailUrl = thumbPublic;
             }
           } catch (thumbError) {
-            console.warn('Thumbnail failed, using full image in feed', thumbError);
+            console.warn('Media thumbnail failed; video will use its native opening frame', thumbError);
           }
         }
       }

@@ -70,12 +70,12 @@ function SignupForm() {
       password,
       options: {
         emailRedirectTo: origin
-          ? `${origin}/auth/callback?next=/onboarding`
+          ? `${origin}/auth/callback?next=/age-verification/pending`
           : undefined,
         data: {
           username: name,
           account_type: type,
-          age_confirmed_at: now,
+          creator_confirmed: type === 'creator' && confirmed,
           terms_accepted_at: now,
         },
       },
@@ -93,13 +93,13 @@ function SignupForm() {
         username: name,
         display_name: name,
         account_type: type,
-        age_confirmed_at: now,
+        age_confirmed_at: null,
         terms_accepted_at: now,
         ...(type === 'creator' && confirmed
           ? { creator_confirmed_at: now }
           : {}),
       });
-      window.location.href = '/';
+      window.location.href = `/setup?type=${type}`;
       return;
     }
 

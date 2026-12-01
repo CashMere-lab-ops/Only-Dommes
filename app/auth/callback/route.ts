@@ -39,11 +39,16 @@ export async function GET(request: Request) {
   } = await supabase.auth.getUser();
 
   if (user) {
-    const { data: profile } = await supabase
+    const { data: profile, error: profileError } = await supabase
       .from('profiles')
-      .select('account_type, username')
+      .select('account_type, username, account_type_selected_at')
       .eq('id', user.id)
       .maybeSingle();
+
+    if (profileError) {
+      console.error('Could not load profile after email confirmation', profileError);
+      return NextResponse.redirect(`${origin}/login?error=profile_setup`);
+    }
 
     const meta = user.user_metadata || {};
     const metaType = meta.account_type === 'creator' || meta.account_type === 'sub'
@@ -51,23 +56,28 @@ export async function GET(request: Request) {
       : null;
     const metaName = typeof meta.username === 'string' ? meta.username : null;
 
-    // A signup trigger often creates the profile as 'sub' before we can write.
-    // Prefer the type the user actually chose in metadata.
-    const shouldSetType =
-      metaType &&
-      metaName &&
-      (!profile?.account_type || (metaType === 'creator' && profile.account_type !== 'creator'));
+    // The database trigger may create a default Fan profile. Complete the
+    // user's chosen account type through the guarded RPC instead of a direct
+    // table update that can be rejected by RLS.
+    if (!profile?.account_type_selected_at && metaType && metaName) {
+      const creatorConfirmed = metaType === 'creator' && meta.creator_confirmed === true;
 
-    if (shouldSetType) {
-      await supabase.from('profiles').upsert({
-        id: user.id,
-        username: metaName,
-        display_name: metaName,
-        account_type: metaType,
-        age_confirmed_at: meta.age_confirmed_at || new Date().toISOString(),
-        terms_accepted_at: meta.terms_accepted_at || new Date().toISOString(),
-        ...(metaType === 'creator' ? { creator_confirmed_at: new Date().toISOString() } : {}),
+      if (metaType === 'creator' && !creatorConfirmed) {
+        return NextResponse.redirect(`${origin}/setup?type=creator&confirm_creator=1`);
+      }
+
+      const { error: setupError } = await supabase.rpc('complete_profile_setup', {
+        p_username: metaName,
+        p_account_type: metaType,
+        p_age_confirmed: meta.age_confirmed === true,
+        p_terms_accepted: Boolean(meta.terms_accepted_at),
+        p_creator_confirmed: creatorConfirmed,
       });
+
+      if (setupError) {
+        console.error('Profile setup RPC failed after email confirmation', setupError);
+        return NextResponse.redirect(`${origin}/setup?type=${metaType}&profile_setup=retry`);
+      }
     } else if (!profile?.account_type) {
       return NextResponse.redirect(`${origin}/onboarding`);
     }

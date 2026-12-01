@@ -38,6 +38,12 @@ export async function GET(request: Request) {
     const mux = getMux();
     const upload = await mux.video.uploads.retrieve(uploadId);
 
+    // A valid Mux upload ID is not proof of ownership. Only allow polling
+    // uploads created by this authenticated Creator.
+    if (upload.new_asset_settings?.passthrough !== user.id) {
+      return NextResponse.json({ error: 'Upload not found' }, { status: 404 });
+    }
+
     // waiting | asset_created | errored | cancelled | timed_out
     const status = upload.status;
 
