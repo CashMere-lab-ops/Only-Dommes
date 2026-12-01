@@ -98,6 +98,8 @@ export async function POST(request: Request) {
       throw new Error('Xident result does not match the signed webhook event');
     }
 
+    const isSandboxFailure = resultUserId.endsWith('+fail') && process.env.VERCEL_ENV === 'preview' && process.env.XIDENT_SECRET_KEY?.startsWith('sk_test_');
+    const databaseUserId = isSandboxFailure ? resultUserId.slice(0, -5) : resultUserId;
     let { data: verification, error: lookupError } = await admin
       .from('xident_creator_verifications')
       .select('id,user_id,status,xident_result_token')
@@ -109,7 +111,7 @@ export async function POST(request: Request) {
       // guarantees at most one pending verification for this Creator.
       const pendingLookup = await admin.from('xident_creator_verifications')
         .select('id,user_id,status,xident_result_token')
-        .eq('user_id', resultUserId)
+        .eq('user_id', databaseUserId)
         .eq('status', 'pending')
         .maybeSingle();
       verification = pendingLookup.data;
@@ -117,7 +119,7 @@ export async function POST(request: Request) {
     }
 
     if (lookupError) throw lookupError;
-    if (!verification || verification.user_id !== resultUserId) {
+    if (!verification || verification.user_id !== databaseUserId) {
       console.warn('Ignoring Xident event with no matching pending Creator verification', {
         eventId,
         externalUserId: resultUserId,
