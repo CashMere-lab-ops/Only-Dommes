@@ -36,8 +36,14 @@ export async function POST(request: Request) {
     if (pendingError) return NextResponse.json({ error: 'Could not check existing verification' }, { status: 500 });
     if (pending) return NextResponse.json({ error: 'A Creator identity verification is already in progress' }, { status: 409 });
 
+    const body = await request.json().catch(() => ({}));
+    const sandboxFailureTest = body?.sandboxFailureTest === true;
+    if (sandboxFailureTest && (process.env.VERCEL_ENV !== 'preview' || !process.env.XIDENT_SECRET_KEY?.startsWith('sk_test_'))) {
+      return NextResponse.json({ error: 'Sandbox failure test is only available on Preview with an Xident test key' }, { status: 403 });
+    }
     const callbackUrl = new URL('/api/xident/callback', request.url).toString();
-    const session = await createXidentVerification(user.id, callbackUrl);
+    const providerUserId = sandboxFailureTest ? `${user.id}+fail` : user.id;
+    const session = await createXidentVerification(providerUserId, callbackUrl);
     const { error: insertError } = await admin.from('xident_creator_verifications').insert({
       user_id: user.id,
       xident_session_id: session.token,
