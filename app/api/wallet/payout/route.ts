@@ -118,6 +118,9 @@ export async function POST(request: Request) {
         { status: gate.status }
       );
     }
+    if (body?.verification_gate_test === true && process.env.VERCEL_ENV === 'preview') {
+      return NextResponse.json({ ok: true, gatePassed: true, wouldCreatePayout: true, testOnly: true });
+    }
 
     const balance = Math.round(Number(profile.balance_gbp || 0) * 100) / 100;
 
