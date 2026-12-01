@@ -67,7 +67,7 @@ export async function GET(request: Request) {
     // authoritative Xident result. This makes the callback idempotent.
     const { data: record, error: lookupError } = await admin.from('xident_creator_verifications')
       .select('id,user_id,status,xident_result_token')
-      .eq('user_id', externalUserId)
+      .eq('user_id', databaseUserId)
       .eq('status', 'pending')
       .order('created_at', { ascending: false })
       .limit(1)
@@ -83,7 +83,7 @@ export async function GET(request: Request) {
         .eq('xident_result_token', token)
         .maybeSingle();
       if (completedLookupError || !completedRecord ||
-          completedRecord.user_id !== externalUserId ||
+          completedRecord.user_id !== databaseUserId ||
           completedRecord.status === 'pending') {
         return fail();
       }
@@ -93,7 +93,7 @@ export async function GET(request: Request) {
       );
       return NextResponse.redirect(dashboard, 303);
     }
-    if (record.user_id !== externalUserId) return fail();
+    if (record.user_id !== databaseUserId) return fail();
     const { error: updateError } = await admin.from('xident_creator_verifications').update({
       xident_result_token: token,
       status,
