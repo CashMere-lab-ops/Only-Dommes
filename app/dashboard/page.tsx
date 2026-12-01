@@ -2408,60 +2408,11 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('mux_gate_test') === '1' && (
-              <section className="bg-zinc-900 border border-amber-500/40 rounded-2xl p-5 mb-8">
-                <h2 className="font-semibold text-amber-300">Preview upload-gate test</h2>
-                <p className="text-sm text-zinc-400 mt-1">Checks the Xident restriction without creating a Mux upload or uploading a file.</p>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const { data: { session } } = await supabase.auth.getSession();
-                    if (!session?.access_token) { alert('Please log in again'); return; }
-                    const response = await fetch('/api/mux/create-upload', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-                      body: JSON.stringify({ verification_gate_test: true }),
-                    });
-                    const result = await response.json().catch(() => ({}));
-                    alert(`HTTP ${response.status}: ${result.code || (result.gatePassed ? 'GATE_PASSED' : result.error || 'Unknown response')}\n${result.error || (result.testOnly ? 'Test only — no Mux upload was created.' : '')}`);
-                  }}
-                  className="mt-3 px-4 py-2 rounded-xl border border-amber-500/50 text-amber-300 text-sm font-medium"
-                >
-                  Test upload verification gate
-                </button>
-                <div className="flex flex-wrap gap-2 mt-3">
-                  <button type="button" onClick={async () => {
-                    const { data: { session } } = await supabase.auth.getSession();
-                    if (!session?.access_token) { alert('Please log in again'); return; }
-                    const response = await fetch('/api/live/create', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ verification_gate_test: true }) });
-                    const result = await response.json().catch(() => ({}));
-                    alert(`Live gate — HTTP ${response.status}: ${result.code || (result.gatePassed ? 'GATE_PASSED' : result.error || 'Unknown response')}\n${result.testOnly ? 'Test only — no live stream was created.' : ''}`);
-                  }} className="px-4 py-2 rounded-xl border border-amber-500/50 text-amber-300 text-sm font-medium">Test Go Live gate</button>
-                  <button type="button" onClick={async () => {
-                    const { data: { session } } = await supabase.auth.getSession();
-                    if (!session?.access_token) { alert('Please log in again'); return; }
-                    const response = await fetch('/api/wallet/payout', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ verification_gate_test: true }) });
-                    const result = await response.json().catch(() => ({}));
-                    alert(`Payout gate — HTTP ${response.status}: ${result.code || (result.gatePassed ? 'GATE_PASSED' : result.error || 'Unknown response')}\n${result.testOnly ? 'Test only — no payout request or wallet change.' : ''}`);
-                  }} className="px-4 py-2 rounded-xl border border-amber-500/50 text-amber-300 text-sm font-medium">Test payout gate</button>
-                </div>
-              </section>
-            )}
             <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 mb-8">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <div className="flex items-center gap-2 mb-1">
                     <h2 className="text-lg font-semibold">Creator identity verification</h2>
-                    {typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('xident_test') === '1' && (
-                  <button
-                    type="button"
-                    onClick={() => startXidentVerification(true)}
-                    disabled={xidentLoading || !xidentAgeVerified}
-                    className="mt-3 px-4 py-2 rounded-xl border border-amber-500/50 text-amber-300 text-sm font-medium disabled:opacity-50"
-                  >
-                    {xidentLoading ? 'Starting…' : 'Run sandbox failure test'}
-                  </button>
-                )}
                 {xidentVerification?.status === 'approved' ? (
                       <span className="text-xs rounded-full px-2.5 py-1 bg-emerald-500/15 text-emerald-400">Verified</span>
                     ) : (
