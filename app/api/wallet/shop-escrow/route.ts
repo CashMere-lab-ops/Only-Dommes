@@ -284,6 +284,28 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Not allowed' }, { status: 403 });
       }
 
+      const parcelHasEnteredShippingFlow = Boolean(
+        order.sendcloud_parcel_id ||
+        order.tracking_number ||
+        order.seller_dropped_off_at ||
+        order.shipped_at ||
+        order.status === 'shipped'
+      );
+      if (
+        parcelHasEnteredShippingFlow &&
+        order.funds_status !== 'refunded' &&
+        order.funds_status !== 'none' &&
+        (!order.seller_return_received_at || order.seller_return_received_by !== order.creator_id)
+      ) {
+        return NextResponse.json(
+          {
+            error: 'Refund is locked until InPost confirms the parcel is back with the seller and the seller confirms physical receipt.',
+            code: 'RETURN_RECEIPT_REQUIRED',
+          },
+          { status: 409 }
+        );
+      }
+
       if (order.funds_status === 'refunded' || order.funds_status === 'none') {
         return NextResponse.json({ ok: true, already: true });
       }
