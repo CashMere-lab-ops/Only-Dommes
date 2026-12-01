@@ -57,3 +57,32 @@ comment on column public.shop_orders.seller_return_received_at is
   'Server-recorded time when the seller confirmed physical receipt after fresh InPost UK tracking showed the carrier event It''s back.';
 comment on column public.shop_orders.seller_return_carrier_event_at is
   'Timestamp of the InPost UK carrier tracking event that states the parcel was delivered back to sender.';
+
+-- Existing table-level UPDATE grants can override column-level REVOKE
+-- statements. Enforce server-only ownership of these evidence columns with
+-- a trigger as well, while leaving unrelated order updates unchanged.
+create or replace function public.guard_shop_return_receipt_evidence()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $$
+begin
+  if (
+    new.seller_return_received_at is distinct from old.seller_return_received_at
+    or new.seller_return_received_by is distinct from old.seller_return_received_by
+    or new.seller_return_carrier_event_at is distinct from old.seller_return_carrier_event_at
+    or new.seller_return_carrier_message is distinct from old.seller_return_carrier_message
+  ) and coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role' then
+    raise exception 'Return receipt evidence can only be changed by the server';
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.guard_shop_return_receipt_evidence() from public, anon, authenticated;
+
+drop trigger if exists trg_guard_shop_return_receipt_evidence on public.shop_orders;
+create trigger trg_guard_shop_return_receipt_evidence
+before update on public.shop_orders
+for each row execute function public.guard_shop_return_receipt_evidence();
