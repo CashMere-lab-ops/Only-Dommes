@@ -48,6 +48,9 @@ export async function POST(request: Request) {
     const gate = await getCreatorVerificationGate(admin, user.id);
     if (!gate.allowed) return NextResponse.json({ error: gate.error, code: gate.code }, { status: gate.status });
     const body = await request.json().catch(() => ({}));
+    if (body?.verification_gate_test === true && process.env.VERCEL_ENV === 'preview') {
+      return NextResponse.json({ ok: true, gatePassed: true, wouldCreateUpload: true, testOnly: true });
+    }
     const corsOrigin =
       typeof body?.cors_origin === 'string' && body.cors_origin
         ? body.cors_origin
