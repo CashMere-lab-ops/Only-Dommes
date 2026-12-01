@@ -45,6 +45,8 @@ export async function GET(request: Request) {
   try {
     const result = await getXidentResult(token);
     const externalUserId = result.external_user_id || result.externalUserId;
+    const isSandboxFailure = typeof externalUserId === 'string' && externalUserId.endsWith('+fail') && process.env.VERCEL_ENV === 'preview' && process.env.XIDENT_SECRET_KEY?.startsWith('sk_test_');
+    const databaseUserId = isSandboxFailure ? externalUserId.slice(0, -5) : externalUserId;
     // Keep provider-result correlation strict, but log only safe diagnostics so
     // sandbox response-shape mismatches can be diagnosed without exposing tokens or IDs.
     if (externalUserId !== returnedUserId || result.token !== token) {
@@ -79,7 +81,7 @@ export async function GET(request: Request) {
       const { data: completedRecord, error: completedLookupError } = await admin
         .from('xident_creator_verifications')
         .select('id,user_id,status,xident_result_token')
-        .eq('user_id', externalUserId)
+        .eq('user_id', databaseUserId)
         .eq('xident_result_token', token)
         .maybeSingle();
       if (completedLookupError || !completedRecord ||
