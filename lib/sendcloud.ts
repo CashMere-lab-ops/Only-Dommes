@@ -464,3 +464,50 @@ export function matchServicePoint(
   if (scored[0].score > 0) return scored[0].p;
   return points[0];
 }
+
+
+/**
+ * Retrieve a Sendcloud parcel by the parcel ID returned from the v3
+ * shipment-announcement response, then retrieve its carrier tracking history.
+ *
+ * Sendcloud currently documents these read endpoints under API v2. They are
+ * read-only and do not create, cancel, or otherwise mutate a shipment.
+ */
+export async function fetchParcelTracking(parcelId: string | number) {
+  const id = String(parcelId).trim();
+  if (!/^\\d+$/.test(id)) {
+    throw new Error('Invalid Sendcloud parcel ID');
+  }
+
+  const parcelResponse = await scFetch(
+    `https://panel.sendcloud.sc/api/v2/parcels/${encodeURIComponent(id)}`
+  );
+  const parcel = parcelResponse?.parcel;
+
+  if (!parcel || String(parcel.id) !== id) {
+    throw new Error('Sendcloud parcel ID did not match the requested parcel');
+  }
+
+  const trackingNumber = String(parcel.tracking_number || '').trim();
+  if (!trackingNumber) {
+    return {
+      parcel,
+      tracking: null,
+      trackingAvailable: false,
+    };
+  }
+
+  const tracking = await scFetch(
+    `https://panel.sendcloud.sc/api/v2/tracking/${encodeURIComponent(trackingNumber)}`
+  );
+
+  if (String(tracking?.parcel_id || '') !== id) {
+    throw new Error('Sendcloud tracking response did not match the requested parcel');
+  }
+
+  return {
+    parcel,
+    tracking,
+    trackingAvailable: true,
+  };
+}
