@@ -2449,7 +2449,7 @@ export default function DashboardPage() {
                 ) : (
                   <button
                     type="button"
-                    onClick={startXidentVerification}
+                    onClick={() => startXidentVerification()}
                     disabled={xidentLoading || !xidentAgeVerified}
                     className="px-5 py-2.5 rounded-xl bg-pink-600 hover:bg-pink-700 font-medium text-sm transition disabled:opacity-50"
                   >
