@@ -478,7 +478,7 @@ export default function DashboardPage() {
     router.push('/live?goLive=1');
   };
 
-  const startXidentVerification = async () => {
+  const startXidentVerification = async (sandboxFailureTest = false) => {
     setXidentLoading(true);
     setXidentMessage('');
     try {
@@ -486,7 +486,8 @@ export default function DashboardPage() {
       if (!session?.access_token) throw new Error('Please log in again.');
       const response = await fetch('/api/xident/start', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${session.access_token}` },
+        headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sandboxFailureTest }),
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'Could not start identity verification.');
@@ -2412,7 +2413,17 @@ export default function DashboardPage() {
                 <div>
                   <div className="flex items-center gap-2 mb-1">
                     <h2 className="text-lg font-semibold">Creator identity verification</h2>
-                    {xidentVerification?.status === 'approved' ? (
+                    {typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('xident_test') === '1' && (
+                  <button
+                    type="button"
+                    onClick={() => startXidentVerification(true)}
+                    disabled={xidentLoading || !xidentAgeVerified}
+                    className="mt-3 px-4 py-2 rounded-xl border border-amber-500/50 text-amber-300 text-sm font-medium disabled:opacity-50"
+                  >
+                    {xidentLoading ? 'Starting…' : 'Run sandbox failure test'}
+                  </button>
+                )}
+                {xidentVerification?.status === 'approved' ? (
                       <span className="text-xs rounded-full px-2.5 py-1 bg-emerald-500/15 text-emerald-400">Verified</span>
                     ) : (
                       <span className="text-xs rounded-full px-2.5 py-1 bg-amber-500/15 text-amber-300">
